@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.20)
+project(orderbook LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+option(ORDERBOOK_SANITIZE "Enable address and undefined behaviour sanitizers" OFF)
+
+add_library(orderbook src/order_book.cpp)
+target_include_directories(orderbook PUBLIC include)
+target_compile_options(orderbook PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+
+if(ORDERBOOK_SANITIZE)
+  target_compile_options(orderbook PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(orderbook PUBLIC -fsanitize=address,undefined)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  include(FetchContent)
+  FetchContent_Declare(
+    googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.15.2
+    GIT_SHALLOW TRUE
+  )
+  set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(googletest)
+
+  add_executable(orderbook_tests tests/order_book_test.cpp)
+  target_link_libraries(orderbook_tests PRIVATE orderbook GTest::gtest_main)
+  include(GoogleTest)
+  gtest_discover_tests(orderbook_tests)
+endif()
