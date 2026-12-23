@@ -21,6 +21,15 @@ public:
   // the book is then left unchanged.
   std::vector<Trade> addOrder(OrderId id, Side side, Price price, Quantity quantity);
 
+  // Matches at any price; any unfilled remainder is dropped. An empty opposite
+  // side is not an error: no trades are returned.
+  // Throws under the same conditions as addOrder.
+  std::vector<Trade> addMarketOrder(OrderId id, Side side, Quantity quantity);
+
+  // Matches like a limit order, but any unfilled remainder is dropped.
+  // Throws under the same conditions as addOrder.
+  std::vector<Trade> addIocOrder(OrderId id, Side side, Price price, Quantity quantity);
+
   // Removes a resting order. Returns false if no such order is resting.
   bool cancelOrder(OrderId id);
 
@@ -30,13 +39,18 @@ public:
   // Total resting quantity at a price, 0 if the level does not exist.
   Quantity volumeAt(Side side, Price price) const;
 
-  // Number of resting orders on both sides.
   std::size_t orderCount() const;
 
 private:
+  void validateNewOrder(OrderId id, Quantity quantity) const;
+
   template <typename Levels, typename Crosses>
   std::vector<Trade> match(Levels& opposite, Crosses crosses, OrderId incomingId,
                            Quantity& quantity);
+
+  // Matches against the opposite side at limit or better, reducing quantity by
+  // the filled amount.
+  std::vector<Trade> matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity);
 
   struct Order {
     OrderId id;

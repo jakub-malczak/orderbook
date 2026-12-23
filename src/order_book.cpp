@@ -8,6 +8,13 @@
 
 namespace orderbook {
 
+void OrderBook::validateNewOrder(OrderId id, Quantity quantity) const {
+  if (quantity == 0) throw std::invalid_argument("Quantity cannot be 0!");
+
+  if (ordersById_.contains(id))
+    throw std::invalid_argument(std::format("Order ID {} already exists!", id));
+}
+
 template <typename Levels, typename Crosses>
 std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId incomingId,
                                     Quantity& quantity) {
@@ -33,17 +40,18 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
   return trades;
 }
 
+std::vector<Trade> OrderBook::matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity) {
+  const auto askCrosses = [limit](Price ask) { return ask <= limit; };
+  const auto bidCrosses = [limit](Price bid) { return bid >= limit; };
+
+  return side == Side::Buy ? match(asks_, askCrosses, id, quantity)
+                           : match(bids_, bidCrosses, id, quantity);
+}
+
 std::vector<Trade> OrderBook::addOrder(OrderId id, Side side, Price price, Quantity quantity) {
-  if (quantity == 0) throw std::invalid_argument("addOrder: Quantity cannot be 0!");
+  validateNewOrder(id, quantity);
 
-  if (ordersById_.contains(id))
-    throw std::invalid_argument(std::format("addOrder: ID {} already exists!", id));
-
-  const auto askCrosses = [price](Price ask) { return ask <= price; };
-  const auto bidCrosses = [price](Price bid) { return bid >= price; };
-
-  std::vector<Trade> trades = side == Side::Buy ? match(asks_, askCrosses, id, quantity)
-                                                : match(bids_, bidCrosses, id, quantity);
+  std::vector<Trade> trades = matchUpTo(id, side, price, quantity);
 
   if (quantity > 0) {
     Level& level = side == Side::Buy ? bids_[price] : asks_[price];
@@ -52,6 +60,19 @@ std::vector<Trade> OrderBook::addOrder(OrderId id, Side side, Price price, Quant
   }
 
   return trades;
+}
+
+std::vector<Trade> OrderBook::addMarketOrder(OrderId id, Side side, Quantity quantity) {
+  validateNewOrder(id, quantity);
+
+  const auto crosses = [](Price) { return true; };
+  return side == Side::Buy ? match(asks_, crosses, id, quantity)
+                           : match(bids_, crosses, id, quantity);
+}
+
+std::vector<Trade> OrderBook::addIocOrder(OrderId id, Side side, Price price, Quantity quantity) {
+  validateNewOrder(id, quantity);
+  return matchUpTo(id, side, price, quantity);
 }
 
 bool OrderBook::cancelOrder(OrderId id) {
