@@ -11,6 +11,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(ORDERBOOK_SANITIZE "Enable address and undefined behaviour sanitizers" OFF)
+option(ORDERBOOK_BUILD_BENCHMARKS "Build the benchmarks" OFF)
 
 add_library(orderbook src/order_book.cpp)
 target_include_directories(orderbook PUBLIC include)
@@ -37,4 +38,30 @@ if(BUILD_TESTING)
   target_link_libraries(orderbook_tests PRIVATE orderbook GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(orderbook_tests)
+endif()
+
+if(ORDERBOOK_BUILD_BENCHMARKS)
+  if(ORDERBOOK_SANITIZE)
+    message(FATAL_ERROR "Benchmarks are meaningless with sanitizers enabled")
+  endif()
+
+  include(FetchContent)
+  FetchContent_Declare(
+    benchmark
+    GIT_REPOSITORY https://github.com/google/benchmark.git
+    GIT_TAG v1.10.0
+    GIT_SHALLOW TRUE
+  )
+  set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(benchmark)
+
+  add_library(orderbook_bench_commands bench/commands.cpp)
+  target_link_libraries(orderbook_bench_commands PUBLIC orderbook)
+
+  add_executable(orderbook_benchmark bench/order_book_benchmark.cpp)
+  target_link_libraries(orderbook_benchmark PRIVATE orderbook_bench_commands benchmark::benchmark_main)
+
+  add_executable(orderbook_latency bench/latency.cpp)
+  target_link_libraries(orderbook_latency PRIVATE orderbook_bench_commands)
 endif()

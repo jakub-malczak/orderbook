@@ -4,7 +4,7 @@
 
 namespace orderbook {
 
-// Prices are integer ticks (101.00 -> 10100), never floating point.
+// Prices are integer ticks (101.00 -> 10'100), never floating point.
 using Price = std::int64_t;
 using Quantity = std::uint64_t;
 using OrderId = std::uint64_t;

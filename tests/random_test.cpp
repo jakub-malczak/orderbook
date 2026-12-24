@@ -13,8 +13,8 @@ namespace orderbook {
 namespace {
 
 // A narrow price range makes orders cross often.
-constexpr Price kMinPrice = 9990;
-constexpr Price kMaxPrice = 10010;
+constexpr Price kMinPrice = 9'990;
+constexpr Price kMaxPrice = 10'010;
 
 class NaiveOrderBook {
 public:
@@ -184,7 +184,7 @@ void runRandomOperations(std::uint32_t seed, int operations) {
 TEST(RandomOperations, MatchesNaiveOrderBook) {
   for (std::uint32_t seed = 1; seed <= 20; ++seed) {
     SCOPED_TRACE(testing::Message() << "seed " << seed);
-    runRandomOperations(seed, 2000);
+    runRandomOperations(seed, 2'000);
     if (HasFailure()) return;
   }
 }
