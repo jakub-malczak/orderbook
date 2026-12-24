@@ -12,7 +12,7 @@ namespace {
 using Trades = std::vector<Trade>;
 
 TEST(OrderBook, StartsEmpty) {
-  OrderBook book;
+  const OrderBook book;
   EXPECT_EQ(book.bestBid(), std::nullopt);
   EXPECT_EQ(book.bestAsk(), std::nullopt);
   EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 0u);
@@ -47,6 +47,7 @@ TEST(AddOrder, SumsVolumeAtOnePrice) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
   book.addOrder(2, Side::Sell, 10'100, 30);
+
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 80u);
 }
 
@@ -59,6 +60,7 @@ TEST(AddOrder, RejectsZeroQuantity) {
 TEST(AddOrder, RejectsDuplicateRestingId) {
   OrderBook book;
   book.addOrder(1, Side::Buy, 10'000, 10);
+
   EXPECT_THROW(book.addOrder(1, Side::Sell, 10'000, 10), std::invalid_argument);
   EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 10u);
   EXPECT_EQ(book.orderCount(), 1u);
@@ -67,6 +69,7 @@ TEST(AddOrder, RejectsDuplicateRestingId) {
 TEST(Matching, FullFillEmptiesTheBook) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
+
   EXPECT_EQ(book.addOrder(2, Side::Buy, 10'100, 50), (Trades{{1, 2, 10'100, 50}}));
   EXPECT_EQ(book.bestAsk(), std::nullopt);
   EXPECT_EQ(book.bestBid(), std::nullopt);
@@ -76,6 +79,7 @@ TEST(Matching, FullFillEmptiesTheBook) {
 TEST(Matching, PartiallyFilledRestingOrderStays) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
+
   EXPECT_EQ(book.addOrder(2, Side::Buy, 10'100, 20), (Trades{{1, 2, 10'100, 20}}));
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 30u);
   EXPECT_EQ(book.bestBid(), std::nullopt);
@@ -95,6 +99,7 @@ TEST(Matching, PartiallyFilledOrderKeepsItsPlaceInQueue) {
 TEST(Matching, TradesAtRestingPrice) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 10);
+
   EXPECT_EQ(book.addOrder(2, Side::Buy, 10'500, 10), (Trades{{1, 2, 10'100, 10}}));
 }
 
@@ -102,6 +107,7 @@ TEST(Matching, SellTakesHighestBidFirst) {
   OrderBook book;
   book.addOrder(1, Side::Buy, 9'900, 70);
   book.addOrder(2, Side::Buy, 10'000, 40);
+
   EXPECT_EQ(book.addOrder(3, Side::Sell, 9'900, 60),
             (Trades{{2, 3, 10'000, 40}, {1, 3, 9'900, 20}}));
   EXPECT_EQ(book.bestBid(), 9'900);
@@ -109,7 +115,6 @@ TEST(Matching, SellTakesHighestBidFirst) {
   EXPECT_EQ(book.bestAsk(), std::nullopt);
 }
 
-// 100 to buy at 101.00: fills 50 + 30 in time order, the last 20 rest as the new best bid.
 TEST(Matching, SweepsLevelThenRestsRemainder) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'200, 100);
@@ -129,6 +134,7 @@ TEST(Matching, SweepsLevelThenRestsRemainder) {
 TEST(IocOrder, FullFill) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
+
   EXPECT_EQ(book.addIocOrder(2, Side::Buy, 10'100, 20), (Trades{{1, 2, 10'100, 20}}));
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 30u);
   EXPECT_EQ(book.orderCount(), 1u);
@@ -137,6 +143,7 @@ TEST(IocOrder, FullFill) {
 TEST(IocOrder, PartialFillDropsRemainder) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
+
   EXPECT_EQ(book.addIocOrder(2, Side::Buy, 10'100, 80), (Trades{{1, 2, 10'100, 50}}));
   EXPECT_EQ(book.bestBid(), std::nullopt);
   EXPECT_EQ(book.bestAsk(), std::nullopt);
@@ -147,6 +154,7 @@ TEST(IocOrder, PartialFillDropsRemainder) {
 TEST(IocOrder, NoFillLeavesBookUnchanged) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'200, 50);
+
   EXPECT_TRUE(book.addIocOrder(2, Side::Buy, 10'100, 20).empty());
   EXPECT_EQ(book.bestBid(), std::nullopt);
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'200), 50u);
@@ -158,6 +166,7 @@ TEST(IocOrder, SellRespectsLimitPrice) {
   OrderBook book;
   book.addOrder(1, Side::Buy, 10'000, 40);
   book.addOrder(2, Side::Buy, 9'900, 70);
+
   EXPECT_EQ(book.addIocOrder(3, Side::Sell, 10'000, 60), (Trades{{1, 3, 10'000, 40}}));
   EXPECT_EQ(book.bestBid(), 9'900);
   EXPECT_EQ(book.volumeAt(Side::Buy, 9'900), 70u);
@@ -167,6 +176,7 @@ TEST(IocOrder, SellRespectsLimitPrice) {
 TEST(IocOrder, RejectsInvalidOrders) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 10);
+
   EXPECT_THROW(book.addIocOrder(2, Side::Buy, 10'100, 0), std::invalid_argument);
   EXPECT_THROW(book.addIocOrder(1, Side::Buy, 10'100, 10), std::invalid_argument);
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 10u);
@@ -188,6 +198,7 @@ TEST(MarketOrder, SellSweepsLevelsFromHighestBid) {
   OrderBook book;
   book.addOrder(1, Side::Buy, 9'900, 50);
   book.addOrder(2, Side::Buy, 10'000, 50);
+
   EXPECT_EQ(book.addMarketOrder(3, Side::Sell, 70),
             (Trades{{2, 3, 10'000, 50}, {1, 3, 9'900, 20}}));
   EXPECT_EQ(book.bestBid(), 9'900);
@@ -197,6 +208,7 @@ TEST(MarketOrder, SellSweepsLevelsFromHighestBid) {
 TEST(MarketOrder, LargerThanBookDropsRemainder) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
+
   EXPECT_EQ(book.addMarketOrder(2, Side::Buy, 80), (Trades{{1, 2, 10'100, 50}}));
   EXPECT_EQ(book.bestBid(), std::nullopt);
   EXPECT_EQ(book.bestAsk(), std::nullopt);
@@ -207,6 +219,7 @@ TEST(MarketOrder, LargerThanBookDropsRemainder) {
 TEST(MarketOrder, EmptyOppositeSideReturnsNoTrades) {
   OrderBook book;
   book.addOrder(1, Side::Buy, 10'000, 40);
+
   EXPECT_TRUE(book.addMarketOrder(2, Side::Buy, 10).empty());
   EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 40u);
   EXPECT_EQ(book.orderCount(), 1u);
@@ -215,6 +228,7 @@ TEST(MarketOrder, EmptyOppositeSideReturnsNoTrades) {
 TEST(MarketOrder, RejectsInvalidOrders) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 10);
+
   EXPECT_THROW(book.addMarketOrder(2, Side::Buy, 0), std::invalid_argument);
   EXPECT_THROW(book.addMarketOrder(1, Side::Buy, 10), std::invalid_argument);
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 10u);
@@ -229,6 +243,7 @@ TEST(CancelOrder, RemovesOrderAndEmptyLevel) {
   OrderBook book;
   book.addOrder(1, Side::Buy, 10'000, 10);
   book.addOrder(2, Side::Buy, 9'900, 10);
+
   EXPECT_TRUE(book.cancelOrder(1));
   EXPECT_EQ(book.bestBid(), 9'900);
   EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 0u);
@@ -251,6 +266,7 @@ TEST(CancelOrder, FilledOrderCannotBeCancelled) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 10);
   book.addOrder(2, Side::Buy, 10'100, 10);
+
   EXPECT_FALSE(book.cancelOrder(1));
   EXPECT_FALSE(book.cancelOrder(2));
 }
@@ -259,6 +275,7 @@ TEST(CancelOrder, PartiallyFilledOrderCanBeCancelled) {
   OrderBook book;
   book.addOrder(1, Side::Sell, 10'100, 50);
   book.addOrder(2, Side::Buy, 10'100, 20);
+
   EXPECT_TRUE(book.cancelOrder(1));
   EXPECT_EQ(book.bestAsk(), std::nullopt);
   EXPECT_EQ(book.orderCount(), 0u);

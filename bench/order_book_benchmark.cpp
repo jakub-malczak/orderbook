@@ -68,7 +68,7 @@ void cancel(benchmark::State& state) {
 
     state.ResumeTiming();
 
-    for (auto id : ids) book.cancelOrder(id);
+    for (const OrderId id : ids) book.cancelOrder(id);
 
     benchmark::DoNotOptimize(book);
   }
@@ -77,7 +77,6 @@ void cancel(benchmark::State& state) {
 }
 BENCHMARK(cancel)->Unit(benchmark::kMillisecond);
 
-// The argument is the number of price levels swept by one order.
 void sweepLevels(benchmark::State& state) {
   constexpr OrderId levelCount = 10'000;
   constexpr Quantity quantityPerLevel = 10;

@@ -23,7 +23,7 @@ public:
 
     if (quantity > 0) {
       auto& orders = side == Side::Buy ? bids_ : asks_;
-      orders.push_back({id, side, price, quantity});
+      orders.push_back({id, price, quantity});
     }
 
     return trades;
@@ -69,7 +69,6 @@ public:
 private:
   struct Order {
     OrderId id;
-    Side side;
     Price price;
     Quantity quantity;
   };

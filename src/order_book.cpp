@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <format>
-#include <iterator>
-#include <numeric>
 #include <stdexcept>
 
 namespace orderbook {
@@ -22,7 +20,8 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
 
   while (quantity > 0 && !opposite.empty() && crosses(opposite.begin()->first)) {
     Level& bestLevel = opposite.begin()->second;
-    Order& resting = bestLevel.front();
+    const OrderIndex restingIndex = bestLevel.head;
+    Order& resting = orders_[restingIndex];
 
     const Quantity filled = std::min(quantity, resting.quantity);
     trades.push_back({resting.id, incomingId, resting.price, filled});
@@ -32,7 +31,8 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
 
     if (resting.quantity == 0) {
       ordersById_.erase(resting.id);
-      bestLevel.pop_front();
+      unlink(orders_, bestLevel, restingIndex);
+      orders_.release(restingIndex);
       if (bestLevel.empty()) opposite.erase(opposite.begin());
     }
   }
@@ -55,8 +55,9 @@ std::vector<Trade> OrderBook::addOrder(OrderId id, Side side, Price price, Quant
 
   if (quantity > 0) {
     Level& level = side == Side::Buy ? bids_[price] : asks_[price];
-    level.push_back({id, side, price, quantity});
-    ordersById_[id] = std::prev(level.end());
+    const OrderIndex index = orders_.acquire({id, side, price, quantity});
+    pushBack(orders_, level, index);
+    ordersById_[id] = index;
   }
 
   return trades;
@@ -80,19 +81,23 @@ bool OrderBook::cancelOrder(OrderId id) {
   const auto found = ordersById_.find(id);
   if (found == ordersById_.end()) return false;
 
-  const auto order = found->second;
+  const OrderIndex index = found->second;
+  const Order& order = orders_[index];
 
-  const auto removeFrom = [order](auto& levels) {
-    const auto level = levels.find(order->price);
-    level->second.erase(order);
-    if (level->second.empty()) levels.erase(level);
+  const auto removeFrom = [this, index, price = order.price](auto& levels) {
+    const auto it = levels.find(price);
+    Level& level = it->second;
+
+    unlink(orders_, level, index);
+    if (level.empty()) levels.erase(it);
   };
 
-  if (order->side == Side::Buy)
+  if (order.side == Side::Buy)
     removeFrom(bids_);
   else
     removeFrom(asks_);
 
+  orders_.release(index);
   ordersById_.erase(found);
 
   return true;
@@ -109,13 +114,16 @@ std::optional<Price> OrderBook::bestAsk() const {
 }
 
 Quantity OrderBook::volumeAt(Side side, Price price) const {
-  const auto sumAt = [price](const auto& levels) -> Quantity {
+  const auto sumAt = [this, price](const auto& levels) -> Quantity {
     const auto it = levels.find(price);
     if (it == levels.end()) return 0;
 
     const Level& level = it->second;
-    return std::accumulate(level.begin(), level.end(), Quantity{0},
-                           [](Quantity sum, const Order& order) { return sum + order.quantity; });
+    Quantity total = 0;
+    for (OrderIndex i = level.head; i != kNoOrder; i = orders_[i].next)
+      total += orders_[i].quantity;
+
+    return total;
   };
 
   return side == Side::Buy ? sumAt(bids_) : sumAt(asks_);

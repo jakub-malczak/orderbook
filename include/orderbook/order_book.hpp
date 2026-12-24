@@ -2,12 +2,13 @@
 
 #include <cstddef>
 #include <functional>
-#include <list>
 #include <map>
 #include <optional>
 #include <unordered_map>
 #include <vector>
 
+#include "orderbook/level.hpp"
+#include "orderbook/order_pool.hpp"
 #include "orderbook/types.hpp"
 
 namespace orderbook {
@@ -50,18 +51,10 @@ private:
 
   std::vector<Trade> matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity);
 
-  struct Order {
-    OrderId id;
-    Side side;
-    Price price;
-    Quantity quantity;
-  };
-
-  using Level = std::list<Order>;
-
+  OrderPool orders_;
   std::map<Price, Level, std::greater<>> bids_;
   std::map<Price, Level> asks_;
-  std::unordered_map<OrderId, Level::iterator> ordersById_;
+  std::unordered_map<OrderId, OrderIndex> ordersById_;
 };
 
 }  // namespace orderbook
