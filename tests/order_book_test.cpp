@@ -37,6 +37,7 @@ TEST(AddOrder, TracksBestPrices) {
   book.addOrder(4, Side::Sell, 10200, 10);
   book.addOrder(5, Side::Sell, 10100, 10);
   book.addOrder(6, Side::Sell, 10300, 10);
+
   EXPECT_EQ(book.bestBid(), 10000);
   EXPECT_EQ(book.bestAsk(), 10100);
   EXPECT_EQ(book.orderCount(), 6u);
@@ -86,6 +87,7 @@ TEST(Matching, PartiallyFilledOrderKeepsItsPlaceInQueue) {
   book.addOrder(1, Side::Sell, 10100, 50);
   book.addOrder(2, Side::Sell, 10100, 50);
   book.addOrder(3, Side::Buy, 10100, 20);
+
   EXPECT_EQ(book.addOrder(4, Side::Buy, 10100, 40), (Trades{{1, 4, 10100, 30}, {2, 4, 10100, 10}}));
 }
 
@@ -173,6 +175,7 @@ TEST(MarketOrder, BuySweepsLevelsFromLowestAsk) {
   book.addOrder(1, Side::Sell, 10300, 50);
   book.addOrder(2, Side::Sell, 10100, 50);
   book.addOrder(3, Side::Sell, 10200, 50);
+
   EXPECT_EQ(book.addMarketOrder(4, Side::Buy, 120),
             (Trades{{2, 4, 10100, 50}, {3, 4, 10200, 50}, {1, 4, 10300, 20}}));
   EXPECT_EQ(book.bestAsk(), 10300);
@@ -235,6 +238,7 @@ TEST(CancelOrder, MiddleOfQueueKeepsTimePriority) {
   book.addOrder(1, Side::Sell, 10100, 10);
   book.addOrder(2, Side::Sell, 10100, 10);
   book.addOrder(3, Side::Sell, 10100, 10);
+
   EXPECT_TRUE(book.cancelOrder(2));
   EXPECT_EQ(book.addOrder(4, Side::Buy, 10100, 20), (Trades{{1, 4, 10100, 10}, {3, 4, 10100, 10}}));
 }

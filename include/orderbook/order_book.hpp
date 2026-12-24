@@ -48,8 +48,6 @@ private:
   std::vector<Trade> match(Levels& opposite, Crosses crosses, OrderId incomingId,
                            Quantity& quantity);
 
-  // Matches against the opposite side at limit or better, reducing quantity by
-  // the filled amount.
   std::vector<Trade> matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity);
 
   struct Order {

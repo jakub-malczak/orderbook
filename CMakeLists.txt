@@ -33,7 +33,7 @@ if(BUILD_TESTING)
   set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(googletest)
 
-  add_executable(orderbook_tests tests/order_book_test.cpp)
+  add_executable(orderbook_tests tests/order_book_test.cpp tests/random_test.cpp)
   target_link_libraries(orderbook_tests PRIVATE orderbook GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(orderbook_tests)

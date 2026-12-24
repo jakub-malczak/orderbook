@@ -66,6 +66,7 @@ std::vector<Trade> OrderBook::addMarketOrder(OrderId id, Side side, Quantity qua
   validateNewOrder(id, quantity);
 
   const auto crosses = [](Price) { return true; };
+
   return side == Side::Buy ? match(asks_, crosses, id, quantity)
                            : match(bids_, crosses, id, quantity);
 }
