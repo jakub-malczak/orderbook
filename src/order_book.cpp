@@ -18,8 +18,11 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
                                     Quantity& quantity) {
   std::vector<Trade> trades;
 
-  while (quantity > 0 && !opposite.empty() && crosses(opposite.begin()->first)) {
-    Level& bestLevel = opposite.begin()->second;
+  while (quantity > 0) {
+    auto best = opposite.bestPrice();
+    if (!best || !crosses(*best)) break;
+
+    Level& bestLevel = *opposite.find(*best);
     const OrderIndex restingIndex = bestLevel.head;
     Order& resting = orders_[restingIndex];
 
@@ -33,7 +36,7 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
       ordersById_.erase(resting.id);
       unlink(orders_, bestLevel, restingIndex);
       orders_.release(restingIndex);
-      if (bestLevel.empty()) opposite.erase(opposite.begin());
+      if (bestLevel.empty()) opposite.erase(*best);
     }
   }
 
@@ -54,8 +57,8 @@ std::vector<Trade> OrderBook::addOrder(OrderId id, Side side, Price price, Quant
   std::vector<Trade> trades = matchUpTo(id, side, price, quantity);
 
   if (quantity > 0) {
-    Level& level = side == Side::Buy ? bids_[price] : asks_[price];
     const OrderIndex index = orders_.acquire({id, side, price, quantity});
+    Level& level = side == Side::Buy ? bids_.getOrCreate(price) : asks_.getOrCreate(price);
     pushBack(orders_, level, index);
     ordersById_[id] = index;
   }
@@ -85,11 +88,9 @@ bool OrderBook::cancelOrder(OrderId id) {
   const Order& order = orders_[index];
 
   const auto removeFrom = [this, index, price = order.price](auto& levels) {
-    const auto it = levels.find(price);
-    Level& level = it->second;
-
+    Level& level = *levels.find(price);
     unlink(orders_, level, index);
-    if (level.empty()) levels.erase(it);
+    if (level.empty()) levels.erase(price);
   };
 
   if (order.side == Side::Buy)
@@ -103,24 +104,17 @@ bool OrderBook::cancelOrder(OrderId id) {
   return true;
 }
 
-std::optional<Price> OrderBook::bestBid() const {
-  if (bids_.empty()) return std::nullopt;
-  return bids_.begin()->first;
-}
+std::optional<Price> OrderBook::bestBid() const { return bids_.bestPrice(); }
 
-std::optional<Price> OrderBook::bestAsk() const {
-  if (asks_.empty()) return std::nullopt;
-  return asks_.begin()->first;
-}
+std::optional<Price> OrderBook::bestAsk() const { return asks_.bestPrice(); }
 
 Quantity OrderBook::volumeAt(Side side, Price price) const {
   const auto sumAt = [this, price](const auto& levels) -> Quantity {
-    const auto it = levels.find(price);
-    if (it == levels.end()) return 0;
+    const auto level = levels.find(price);
+    if (!level) return 0;
 
-    const Level& level = it->second;
     Quantity total = 0;
-    for (OrderIndex i = level.head; i != kNoOrder; i = orders_[i].next)
+    for (OrderIndex i = level->head; i != kNoOrder; i = orders_[i].next)
       total += orders_[i].quantity;
 
     return total;

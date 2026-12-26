@@ -1,14 +1,13 @@
 #pragma once
 
 #include <cstddef>
-#include <functional>
-#include <map>
 #include <optional>
 #include <unordered_map>
 #include <vector>
 
 #include "orderbook/level.hpp"
 #include "orderbook/order_pool.hpp"
+#include "orderbook/price_levels.hpp"
 #include "orderbook/types.hpp"
 
 namespace orderbook {
@@ -52,8 +51,8 @@ private:
   std::vector<Trade> matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity);
 
   OrderPool orders_;
-  std::map<Price, Level, std::greater<>> bids_;
-  std::map<Price, Level> asks_;
+  PriceLevels<Side::Buy> bids_;
+  PriceLevels<Side::Sell> asks_;
   std::unordered_map<OrderId, OrderIndex> ordersById_;
 };
 

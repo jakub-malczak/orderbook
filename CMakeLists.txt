@@ -38,6 +38,7 @@ if(BUILD_TESTING)
     tests/level_test.cpp
     tests/order_book_test.cpp
     tests/order_pool_test.cpp
+    tests/price_levels_test.cpp
     tests/random_test.cpp
   )
   target_link_libraries(orderbook_tests PRIVATE orderbook GTest::gtest_main)
