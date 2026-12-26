@@ -133,14 +133,13 @@ void expectSameState(const OrderBook& book, const NaiveOrderBook& naive) {
 
 enum class Operation { Limit, Cancel, Market, Ioc };
 
-void runRandomOperations(std::uint32_t seed, int operations) {
+void runRandomOperations(OrderBook book, std::uint32_t seed, int operations) {
   std::mt19937 rng(seed);
   std::discrete_distribution<int> operation({50, 30, 10, 10});  // same order as Operation
   std::bernoulli_distribution isBuy(0.5);
   std::uniform_int_distribution<Price> price(kMinPrice, kMaxPrice);
   std::uniform_int_distribution<Quantity> quantity(1, 20);
 
-  OrderBook book;
   NaiveOrderBook naive;
   OrderId nextId = 1;
 
@@ -183,7 +182,16 @@ void runRandomOperations(std::uint32_t seed, int operations) {
 TEST(RandomOperations, MatchesNaiveOrderBook) {
   for (std::uint32_t seed = 1; seed <= 20; ++seed) {
     SCOPED_TRACE(testing::Message() << "seed " << seed);
-    runRandomOperations(seed, 2'000);
+    runRandomOperations(OrderBook(), seed, 2'000);
+    if (HasFailure()) return;
+  }
+}
+
+// The window is narrower than the price range, so orders rest below, inside and above it.
+TEST(RandomOperations, MatchesNaiveOrderBookWithWindow) {
+  for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+    SCOPED_TRACE(testing::Message() << "seed " << seed);
+    runRandomOperations(OrderBook(9'995, 10), seed, 2'000);
     if (HasFailure()) return;
   }
 }

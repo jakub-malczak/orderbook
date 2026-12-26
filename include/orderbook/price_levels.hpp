@@ -18,11 +18,10 @@ namespace orderbook {
 template <Side S>
 class PriceLevels {
 public:
-  // The window covers prices [minPrice, minPrice + size). With size 0 only the map is used.
-  explicit PriceLevels(Price minPrice = 0, std::size_t size = 0)
-      : minPrice_(minPrice), window_(size), bestIndex_(size) {}
+  // The window covers prices [windowStart, windowStart + windowSize).
+  explicit PriceLevels(Price windowStart = 0, std::size_t windowSize = 0)
+      : windowStart_(windowStart), window_(windowSize), bestIndex_(windowSize) {}
 
-  // Highest price for bids, lowest for asks. Empty if there are no orders.
   std::optional<Price> bestPrice() const;
 
   // Returns nullptr if there are no orders at this price.
@@ -38,14 +37,13 @@ public:
 private:
   using Better = std::conditional_t<S == Side::Buy, std::greater<>, std::less<>>;
 
-  // Distance from the start of the window. Requires price >= minPrice_.
-  // Subtracts unsigned values, because the signed difference could overflow.
+  // Requires price >= windowStart_. Unsigned, because the signed difference could overflow.
   std::uint64_t offsetOf(Price price) const {
-    return static_cast<std::uint64_t>(price) - static_cast<std::uint64_t>(minPrice_);
+    return static_cast<std::uint64_t>(price) - static_cast<std::uint64_t>(windowStart_);
   }
 
   bool inWindow(Price price) const {
-    return price >= minPrice_ && offsetOf(price) < window_.size();
+    return price >= windowStart_ && offsetOf(price) < window_.size();
   }
 
   // Both require a position inside the window. A lower index is a better price on both sides.
@@ -58,12 +56,12 @@ private:
 
   Price priceAt(std::size_t index) const {
     if constexpr (S == Side::Buy)
-      return minPrice_ + static_cast<Price>(window_.size() - 1 - index);
+      return windowStart_ + static_cast<Price>(window_.size() - 1 - index);
     else
-      return minPrice_ + static_cast<Price>(index);
+      return windowStart_ + static_cast<Price>(index);
   }
 
-  Price minPrice_;
+  Price windowStart_;
   std::vector<Level> window_;
   std::size_t bestIndex_;  // window_.size() if the window has no orders
   std::map<Price, Level, Better> outside_;
@@ -71,15 +69,16 @@ private:
 
 template <Side S>
 std::optional<Price> PriceLevels<S>::bestPrice() const {
-  if (outside_.empty() && bestIndex_ == window_.size()) return std::nullopt;
+  const bool windowEmpty = bestIndex_ == window_.size();
 
+  if (windowEmpty && outside_.empty()) return std::nullopt;
+  if (windowEmpty) return outside_.begin()->first;
   if (outside_.empty()) return priceAt(bestIndex_);
 
-  if (bestIndex_ == window_.size()) return outside_.begin()->first;
+  const Price insideBest = priceAt(bestIndex_);
+  const Price outsideBest = outside_.begin()->first;
 
-  Price a = priceAt(bestIndex_);
-  Price b = outside_.begin()->first;
-  return Better{}(a, b) ? a : b;
+  return Better{}(insideBest, outsideBest) ? insideBest : outsideBest;
 }
 
 template <Side S>
@@ -107,9 +106,9 @@ const Level* PriceLevels<S>::find(Price price) const {
 template <Side S>
 Level& PriceLevels<S>::getOrCreate(Price price) {
   if (inWindow(price)) {
-    const std::size_t idx = indexOf(price);
-    if (idx < bestIndex_) bestIndex_ = idx;
-    return window_[idx];
+    const std::size_t index = indexOf(price);
+    if (index < bestIndex_) bestIndex_ = index;
+    return window_[index];
   }
 
   return outside_[price];

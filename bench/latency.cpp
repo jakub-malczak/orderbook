@@ -26,7 +26,7 @@ std::vector<std::uint64_t> measureLatencies(const std::vector<Command>& commands
   std::vector<std::uint64_t> latencies;
   latencies.reserve(commands.size());
 
-  OrderBook book;
+  OrderBook book(kWindowStart, kWindowSize);
 
   for (const auto& command : commands) {
     const auto start = Clock::now();

@@ -38,7 +38,7 @@ void addWithoutMatch(benchmark::State& state) {
   const std::vector<Command> commands = generateRestingOrders(1, 100'000);
 
   for (auto _ : state) {
-    OrderBook book;
+    OrderBook book(kWindowStart, kWindowSize);
 
     for (const auto& command : commands) execute(book, command);
 
@@ -62,7 +62,7 @@ void cancel(benchmark::State& state) {
   for (auto _ : state) {
     state.PauseTiming();
 
-    OrderBook book;
+    OrderBook book(kWindowStart, kWindowSize);
 
     for (const auto& command : commands) execute(book, command);
 
@@ -87,7 +87,7 @@ void sweepLevels(benchmark::State& state) {
   for (auto _ : state) {
     state.PauseTiming();
 
-    OrderBook book;
+    OrderBook book(1, levelCount);
 
     for (OrderId id = 1; id <= levelCount; ++id)
       book.addOrder(id, Side::Sell, static_cast<Price>(id), quantityPerLevel);
@@ -108,7 +108,7 @@ void mixedCommands(benchmark::State& state) {
   const std::vector<Command> commands = generateCommands(1, 1'000'000);
 
   for (auto _ : state) {
-    OrderBook book;
+    OrderBook book(kWindowStart, kWindowSize);
 
     for (const auto& command : commands) execute(book, command);
 

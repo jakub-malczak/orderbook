@@ -5,7 +5,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "orderbook/level.hpp"
 #include "orderbook/order_pool.hpp"
 #include "orderbook/price_levels.hpp"
 #include "orderbook/types.hpp"
@@ -14,15 +13,18 @@ namespace orderbook {
 
 class OrderBook {
 public:
-  // Adds a limit order. Matches it against the opposite side with price-time
-  // priority; any unfilled remainder rests in the book.
+  OrderBook() = default;
+
+  // Prices in [windowStart, windowStart + windowSize) are faster. All other prices work too.
+  OrderBook(Price windowStart, std::size_t windowSize);
+
+  // Matches with price-time priority; any unfilled remainder rests in the book.
   // Returns the trades in execution order.
-  // Throws std::invalid_argument if quantity is zero or id is already resting;
-  // the book is then left unchanged.
+  // Throws std::invalid_argument if quantity is zero or id is already resting; the book is then
+  // left unchanged.
   std::vector<Trade> addOrder(OrderId id, Side side, Price price, Quantity quantity);
 
-  // Matches at any price; any unfilled remainder is dropped. An empty opposite
-  // side is not an error: no trades are returned.
+  // Matches at any price; any unfilled remainder is dropped.
   // Throws under the same conditions as addOrder.
   std::vector<Trade> addMarketOrder(OrderId id, Side side, Quantity quantity);
 
@@ -30,15 +32,12 @@ public:
   // Throws under the same conditions as addOrder.
   std::vector<Trade> addIocOrder(OrderId id, Side side, Price price, Quantity quantity);
 
-  // Removes a resting order. Returns false if no such order is resting.
+  // Returns false if no such order is resting.
   bool cancelOrder(OrderId id);
 
   std::optional<Price> bestBid() const;
   std::optional<Price> bestAsk() const;
-
-  // Total resting quantity at a price, 0 if the level does not exist.
   Quantity volumeAt(Side side, Price price) const;
-
   std::size_t orderCount() const;
 
 private:

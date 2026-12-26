@@ -18,6 +18,10 @@ struct Command {
   Quantity quantity;
 };
 
+// A window for OrderBook that covers every price in the generated commands.
+inline constexpr Price kWindowStart = 100;
+inline constexpr std::size_t kWindowSize = 901;
+
 std::vector<Command> generateCommands(std::uint32_t seed, std::size_t count);
 
 void execute(OrderBook& book, const Command& command);

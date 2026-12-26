@@ -4,7 +4,12 @@
 #include <format>
 #include <stdexcept>
 
+#include "orderbook/level.hpp"
+
 namespace orderbook {
+
+OrderBook::OrderBook(Price windowStart, std::size_t windowSize)
+    : bids_(windowStart, windowSize), asks_(windowStart, windowSize) {}
 
 void OrderBook::validateNewOrder(OrderId id, Quantity quantity) const {
   if (quantity == 0) throw std::invalid_argument("Quantity cannot be 0!");
@@ -19,7 +24,7 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
   std::vector<Trade> trades;
 
   while (quantity > 0) {
-    auto best = opposite.bestPrice();
+    const std::optional<Price> best = opposite.bestPrice();
     if (!best || !crosses(*best)) break;
 
     Level& bestLevel = *opposite.find(*best);
@@ -89,6 +94,7 @@ bool OrderBook::cancelOrder(OrderId id) {
 
   const auto removeFrom = [this, index, price = order.price](auto& levels) {
     Level& level = *levels.find(price);
+
     unlink(orders_, level, index);
     if (level.empty()) levels.erase(price);
   };
@@ -110,7 +116,7 @@ std::optional<Price> OrderBook::bestAsk() const { return asks_.bestPrice(); }
 
 Quantity OrderBook::volumeAt(Side side, Price price) const {
   const auto sumAt = [this, price](const auto& levels) -> Quantity {
-    const auto level = levels.find(price);
+    const Level* level = levels.find(price);
     if (!level) return 0;
 
     Quantity total = 0;

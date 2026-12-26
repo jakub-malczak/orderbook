@@ -16,18 +16,18 @@ namespace {
 
 using Prices = std::vector<Price>;
 
-// Keeps the contract of PriceLevels: a created level gets an order, an erased one is empty.
+// Adds and removes orders the way PriceLevels requires.
 template <Side S>
 class Book {
 public:
-  explicit Book(Price minPrice = 0, std::size_t size = 0) : levels_(minPrice, size) {}
+  explicit Book(Price windowStart = 0, std::size_t windowSize = 0)
+      : levels_(windowStart, windowSize) {}
 
   void add(Price price) {
     const OrderIndex index = pool_.acquire({nextId_++, S, price, 10});
     pushBack(pool_, levels_.getOrCreate(price), index);
   }
 
-  // Removes the oldest order at a price that has orders.
   void removeOne(Price price) {
     Level& level = *levels_.find(price);
     const OrderIndex index = level.head;
@@ -37,7 +37,7 @@ public:
     if (level.empty()) levels_.erase(price);
   }
 
-  // Empties the book from the best price and returns the prices in that order.
+  // Removes all orders, best price first, and returns their prices.
   Prices drain() {
     Prices prices;
     while (const std::optional<Price> best = levels_.bestPrice()) {
@@ -48,7 +48,6 @@ public:
   }
 
   std::optional<Price> bestPrice() const { return levels_.bestPrice(); }
-
   bool has(Price price) const { return levels_.find(price) != nullptr; }
 
 private:
@@ -162,7 +161,6 @@ TEST(PriceLevels, CanBeRefilledAfterBecomingEmpty) {
   EXPECT_EQ(book.bestPrice(), 100);
 }
 
-// Compares with a plain std::map. The prices often cross both edges of the window.
 template <Side S>
 void expectMatchesMap(std::size_t windowSize) {
   using Better = std::conditional_t<S == Side::Buy, std::greater<>, std::less<>>;
@@ -170,27 +168,27 @@ void expectMatchesMap(std::size_t windowSize) {
   std::mt19937 rng(1);
   std::uniform_int_distribution<Price> randomPrice(80, 120);
   Book<S> book(90, windowSize);
-  std::map<Price, int, Better> expected;  // number of orders at each price
+  std::map<Price, int, Better> orderCounts;
 
   for (int i = 0; i < 20'000; ++i) {
-    // Alternates between filling and emptying the book.
     const bool filling = i / 500 % 2 == 0;
     const Price price = randomPrice(rng);
 
     if (rng() % 10 < (filling ? 7u : 2u)) {
       book.add(price);
-      ++expected[price];
-    } else if (!expected.empty()) {
-      const Price removed = expected.contains(price) ? price : expected.begin()->first;
+      ++orderCounts[price];
+    } else if (!orderCounts.empty()) {
+      const Price removed = orderCounts.contains(price) ? price : orderCounts.begin()->first;
       book.removeOne(removed);
-      if (--expected[removed] == 0) expected.erase(removed);
+      if (--orderCounts[removed] == 0) orderCounts.erase(removed);
     }
 
-    const auto best = expected.empty() ? std::nullopt : std::optional(expected.begin()->first);
+    const auto best =
+        orderCounts.empty() ? std::nullopt : std::optional(orderCounts.begin()->first);
     ASSERT_EQ(book.bestPrice(), best) << "after operation " << i;
 
     for (Price p = 80; p <= 120; ++p)
-      ASSERT_EQ(book.has(p), expected.contains(p)) << "price " << p << " after operation " << i;
+      ASSERT_EQ(book.has(p), orderCounts.contains(p)) << "price " << p << " after operation " << i;
   }
 }
 

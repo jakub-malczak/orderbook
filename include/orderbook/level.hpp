@@ -17,11 +17,10 @@ inline void pushBack(OrderPool& pool, Level& level, OrderIndex index) {
   order.prev = level.tail;
   order.next = kNoOrder;
 
-  if (level.empty()) {
+  if (level.empty())
     level.head = index;
-  } else {
+  else
     pool[level.tail].next = index;
-  }
 
   level.tail = index;
 }
@@ -32,17 +31,15 @@ inline void unlink(OrderPool& pool, Level& level, OrderIndex index) {
   const OrderIndex prev = order.prev;
   const OrderIndex next = order.next;
 
-  if (prev == kNoOrder) {
+  if (prev == kNoOrder)
     level.head = next;
-  } else {
+  else
     pool[prev].next = next;
-  }
 
-  if (next == kNoOrder) {
+  if (next == kNoOrder)
     level.tail = prev;
-  } else {
+  else
     pool[next].prev = prev;
-  }
 }
 
 }  // namespace orderbook
