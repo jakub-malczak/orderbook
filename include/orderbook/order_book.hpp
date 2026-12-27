@@ -36,6 +36,15 @@ public:
   // Returns false if no such order is resting.
   bool cancelOrder(OrderId id);
 
+  // Lowers the quantity of a resting order, which keeps its place in the queue. Removes the order
+  // if nothing is left. Returns false if no such order is resting.
+  bool reduceOrder(OrderId id, Quantity quantity);
+
+  // Removes oldId and adds newId on the same side, at the end of the queue.
+  // Returns and throws like addOrder. Also throws std::invalid_argument if oldId is not resting.
+  const std::vector<Trade>& replaceOrder(OrderId oldId, OrderId newId, Price price,
+                                         Quantity quantity);
+
   std::optional<Price> bestBid() const;
   std::optional<Price> bestAsk() const;
   std::uint64_t volumeAt(Side side, Price price) const;
@@ -48,6 +57,8 @@ private:
   void match(Levels& opposite, Crosses crosses, OrderId incomingId, Quantity& quantity);
 
   void matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity);
+
+  void removeOrder(OrderId id, OrderIndex index);
 
   OrderPool orders_;
   PriceLevels<Side::Buy> bids_;

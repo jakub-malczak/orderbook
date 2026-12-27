@@ -4,7 +4,8 @@
 
 Limit order book and matching engine in C++20 with price-time priority.
 
-- Limit, market and IOC orders, and cancellation by order id
+- Limit, market and IOC orders
+- Cancel, reduce and replace by order id
 - Integer tick prices, no floating point
 - Differential testing: randomized operations are cross-checked against a naive reference model
 - CI on Linux and macOS, with and without AddressSanitizer and UndefinedBehaviorSanitizer

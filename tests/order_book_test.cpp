@@ -289,5 +289,89 @@ TEST(CancelOrder, PartiallyFilledOrderCanBeCancelled) {
   EXPECT_EQ(book.orderCount(), 0u);
 }
 
+TEST(ReduceOrder, UnknownIdReturnsFalse) {
+  OrderBook book;
+  EXPECT_FALSE(book.reduceOrder(42, 10));
+}
+
+TEST(ReduceOrder, LowersVolume) {
+  OrderBook book;
+  book.addOrder(1, Side::Buy, 10'000, 50);
+
+  EXPECT_TRUE(book.reduceOrder(1, 20));
+  EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 30u);
+  EXPECT_EQ(book.orderCount(), 1u);
+}
+
+TEST(ReduceOrder, KeepsPlaceInQueue) {
+  OrderBook book;
+  book.addOrder(1, Side::Sell, 10'100, 50);
+  book.addOrder(2, Side::Sell, 10'100, 50);
+
+  EXPECT_TRUE(book.reduceOrder(1, 20));
+  EXPECT_EQ(book.addOrder(3, Side::Buy, 10'100, 40),
+            (Trades{{1, 3, 10'100, 30}, {2, 3, 10'100, 10}}));
+}
+
+TEST(ReduceOrder, RemovesOrderWhenNothingIsLeft) {
+  for (const Quantity quantity : {50u, 51u}) {
+    OrderBook book;
+    book.addOrder(1, Side::Buy, 10'000, 50);
+    book.addOrder(2, Side::Buy, 9'900, 10);
+
+    EXPECT_TRUE(book.reduceOrder(1, quantity));
+    EXPECT_EQ(book.bestBid(), 9'900);
+    EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 0u);
+    EXPECT_EQ(book.orderCount(), 1u);
+    EXPECT_FALSE(book.cancelOrder(1));
+  }
+}
+
+TEST(ReplaceOrder, MovesOrderToNewPrice) {
+  OrderBook book;
+  book.addOrder(1, Side::Buy, 10'000, 50);
+
+  EXPECT_TRUE(book.replaceOrder(1, 2, 9'900, 30).empty());
+  EXPECT_EQ(book.bestBid(), 9'900);
+  EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 0u);
+  EXPECT_EQ(book.volumeAt(Side::Buy, 9'900), 30u);
+  EXPECT_FALSE(book.cancelOrder(1));
+  EXPECT_TRUE(book.cancelOrder(2));
+}
+
+TEST(ReplaceOrder, GoesToEndOfQueue) {
+  OrderBook book;
+  book.addOrder(1, Side::Sell, 10'100, 10);
+  book.addOrder(2, Side::Sell, 10'100, 10);
+
+  EXPECT_TRUE(book.replaceOrder(1, 3, 10'100, 10).empty());
+  EXPECT_EQ(book.addOrder(4, Side::Buy, 10'100, 20),
+            (Trades{{2, 4, 10'100, 10}, {3, 4, 10'100, 10}}));
+}
+
+TEST(ReplaceOrder, MatchesAtNewPrice) {
+  OrderBook book;
+  book.addOrder(1, Side::Sell, 10'100, 20);
+  book.addOrder(2, Side::Buy, 10'000, 50);
+
+  EXPECT_EQ(book.replaceOrder(2, 3, 10'100, 50), (Trades{{1, 3, 10'100, 20}}));
+  EXPECT_EQ(book.bestAsk(), std::nullopt);
+  EXPECT_EQ(book.volumeAt(Side::Buy, 10'100), 30u);
+  EXPECT_EQ(book.orderCount(), 1u);
+}
+
+TEST(ReplaceOrder, RejectsInvalidOrders) {
+  OrderBook book;
+  book.addOrder(1, Side::Buy, 10'000, 10);
+  book.addOrder(2, Side::Buy, 9'900, 20);
+
+  EXPECT_THROW(book.replaceOrder(42, 3, 10'000, 10), std::invalid_argument);
+  EXPECT_THROW(book.replaceOrder(1, 3, 10'000, 0), std::invalid_argument);
+  EXPECT_THROW(book.replaceOrder(1, 2, 10'000, 10), std::invalid_argument);
+  EXPECT_EQ(book.volumeAt(Side::Buy, 10'000), 10u);
+  EXPECT_EQ(book.volumeAt(Side::Buy, 9'900), 20u);
+  EXPECT_EQ(book.orderCount(), 2u);
+}
+
 }  // namespace
 }  // namespace orderbook

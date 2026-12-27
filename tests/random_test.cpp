@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include "orderbook/order_book.hpp"
@@ -42,6 +43,31 @@ public:
     return std::erase_if(bids_, hasId) + std::erase_if(asks_, hasId) > 0;
   }
 
+  bool reduceOrder(OrderId id, Quantity quantity) {
+    for (Orders* orders : {&bids_, &asks_}) {
+      const auto order = std::ranges::find(*orders, id, &Order::id);
+      if (order == orders->end()) continue;
+
+      if (quantity >= order->quantity)
+        orders->erase(order);
+      else
+        order->quantity -= quantity;
+
+      return true;
+    }
+
+    return false;
+  }
+
+  std::vector<Trade> replaceOrder(OrderId oldId, OrderId newId, Price price, Quantity quantity) {
+    const Side side = hasOrder(bids_, oldId) ? Side::Buy : Side::Sell;
+
+    cancelOrder(oldId);
+    return addOrder(newId, side, price, quantity);
+  }
+
+  bool hasOrder(OrderId id) const { return hasOrder(bids_, id) || hasOrder(asks_, id); }
+
   std::optional<Price> bestBid() const {
     const auto best = std::ranges::max_element(bids_, {}, &Order::price);
     if (best == bids_.end()) return std::nullopt;
@@ -74,6 +100,10 @@ private:
   };
 
   using Orders = std::vector<Order>;
+
+  static bool hasOrder(const Orders& orders, OrderId id) {
+    return std::ranges::find(orders, id, &Order::id) != orders.end();
+  }
 
   Orders bids_;
   Orders asks_;
@@ -131,17 +161,20 @@ void expectSameState(const OrderBook& book, const NaiveOrderBook& naive) {
   }
 }
 
-enum class Operation { Limit, Cancel, Market, Ioc };
+enum class Operation { Limit, Cancel, Reduce, Replace, Market, Ioc };
 
 void runRandomOperations(OrderBook book, std::uint32_t seed, int operations) {
   std::mt19937 rng(seed);
-  std::discrete_distribution<int> operation({50, 30, 10, 10});  // same order as Operation
+  std::discrete_distribution<int> operation({45, 15, 10, 10, 10, 10});  // same order as Operation
   std::bernoulli_distribution isBuy(0.5);
   std::uniform_int_distribution<Price> price(kMinPrice, kMaxPrice);
   std::uniform_int_distribution<Quantity> quantity(1, 20);
 
   NaiveOrderBook naive;
   OrderId nextId = 1;
+
+  // The range includes filled, already cancelled and not yet issued ids.
+  const auto randomId = [&] { return std::uniform_int_distribution<OrderId>(1, nextId)(rng); };
 
   for (int i = 0; i < operations; ++i) {
     SCOPED_TRACE(testing::Message() << "operation " << i);
@@ -157,9 +190,24 @@ void runRandomOperations(OrderBook book, std::uint32_t seed, int operations) {
         break;
       }
       case Operation::Cancel: {
-        // The range includes filled, already cancelled and not yet issued ids.
-        const OrderId id = std::uniform_int_distribution<OrderId>(1, nextId)(rng);
+        const OrderId id = randomId();
         EXPECT_EQ(book.cancelOrder(id), naive.cancelOrder(id));
+        break;
+      }
+      case Operation::Reduce: {
+        const OrderId id = randomId();
+        EXPECT_EQ(book.reduceOrder(id, q), naive.reduceOrder(id, q));
+        break;
+      }
+      case Operation::Replace: {
+        const OrderId oldId = randomId();
+        const OrderId newId = nextId++;
+
+        if (naive.hasOrder(oldId))
+          EXPECT_EQ(book.replaceOrder(oldId, newId, p, q), naive.replaceOrder(oldId, newId, p, q));
+        else
+          EXPECT_THROW(book.replaceOrder(oldId, newId, p, q), std::invalid_argument);
+
         break;
       }
       case Operation::Market: {

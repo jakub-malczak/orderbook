@@ -92,10 +92,7 @@ const std::vector<Trade>& OrderBook::addIocOrder(OrderId id, Side side, Price pr
   return trades_;
 }
 
-bool OrderBook::cancelOrder(OrderId id) {
-  const OrderIndex index = ordersById_.find(id);
-  if (index == kNoOrder) return false;
-
+void OrderBook::removeOrder(OrderId id, OrderIndex index) {
   const Order& order = orders_[index];
 
   const auto removeFrom = [this, index, price = order.price](auto& levels) {
@@ -112,8 +109,44 @@ bool OrderBook::cancelOrder(OrderId id) {
 
   orders_.release(index);
   ordersById_.erase(id);
+}
+
+bool OrderBook::cancelOrder(OrderId id) {
+  const OrderIndex index = ordersById_.find(id);
+  if (index == kNoOrder) return false;
+
+  removeOrder(id, index);
 
   return true;
+}
+
+bool OrderBook::reduceOrder(OrderId id, Quantity quantity) {
+  const OrderIndex index = ordersById_.find(id);
+  if (index == kNoOrder) return false;
+
+  Order& order = orders_[index];
+
+  if (quantity >= order.quantity)
+    removeOrder(id, index);
+  else
+    order.quantity -= quantity;
+
+  return true;
+}
+
+const std::vector<Trade>& OrderBook::replaceOrder(OrderId oldId, OrderId newId, Price price,
+                                                  Quantity quantity) {
+  const OrderIndex index = ordersById_.find(oldId);
+  if (index == kNoOrder)
+    throw std::invalid_argument(std::format("Order ID {} doesn't exist!", oldId));
+
+  validateNewOrder(newId, quantity);
+
+  const Side side = orders_[index].side;
+
+  removeOrder(oldId, index);
+
+  return addOrder(newId, side, price, quantity);
 }
 
 std::optional<Price> OrderBook::bestBid() const { return bids_.bestPrice(); }
