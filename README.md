@@ -7,7 +7,7 @@ Limit order book and matching engine in C++20 with price-time priority.
 - Limit, market and IOC orders
 - Cancel, reduce and replace by order id
 - Integer tick prices, no floating point
-- Parser for NASDAQ TotalView-ITCH 5.0 files
+- Parser for NASDAQ TotalView-ITCH 5.0 files and replay of one stock
 - Differential testing: randomized operations are cross-checked against a naive reference model
 - CI on Linux and macOS, with and without AddressSanitizer and UndefinedBehaviorSanitizer
 - Throughput and tail latency benchmarks
@@ -66,6 +66,18 @@ Add `-DORDERBOOK_SANITIZE=ON` to enable the sanitizers.
 
 The randomized tests run 80,000 operations, half of them on a book with a window narrower than the price range. After each one they compare the trades, best prices, order count and volume at every price with a naive model that stores orders in plain vectors.
 
+## Replay of NASDAQ data
+
+NASDAQ publishes [sample days](https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/) of its order feed. `itch_replay` applies all orders of one stock to an order book:
+
+```bash
+gunzip -c 12302019.NASDAQ_ITCH50.gz | ./build/itch_replay AAPL
+```
+
+The exchange has already matched these orders, so a correct book makes no trades of its own and never misses an order. For AAPL on December 30, 2019, all 1,512,179 commands were applied with no trades, no missing orders and an empty book at the end of the day.
+
+Prices are rounded down to whole cents. That day it affected 13 AAPL orders, all of them bids below $1.
+
 ## Benchmarks
 
 ```bash
@@ -112,7 +124,8 @@ The window covers every price in these benchmarks, which is the best case. Witho
 - [x] Optimization: flat hash table for order ids
 - [x] Optimization: reused trade buffer and smaller orders
 - [x] NASDAQ ITCH 5.0 parser
-- [ ] Replay of NASDAQ ITCH data
+- [x] Replay of one stock from NASDAQ ITCH data
+- [ ] Replay of all stocks
 - [ ] Lock-free SPSC queue between the input and the engine
 
 ## License

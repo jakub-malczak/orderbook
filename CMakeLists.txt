@@ -28,6 +28,15 @@ if(ORDERBOOK_SANITIZE)
   target_link_options(orderbook PUBLIC -fsanitize=address,undefined)
 endif()
 
+add_library(orderbook_replay replay/itch_replay.cpp)
+target_include_directories(orderbook_replay PUBLIC replay)
+target_link_libraries(orderbook_replay PUBLIC orderbook)
+target_compile_options(orderbook_replay PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+
+add_executable(itch_replay replay/main.cpp)
+target_link_libraries(itch_replay PRIVATE orderbook_replay)
+target_compile_options(itch_replay PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+
 include(CTest)
 if(BUILD_TESTING)
   include(FetchContent)
@@ -42,6 +51,7 @@ if(BUILD_TESTING)
 
   add_executable(orderbook_tests
     tests/big_endian_test.cpp
+    tests/itch_replay_test.cpp
     tests/itch_test.cpp
     tests/level_test.cpp
     tests/order_book_test.cpp
@@ -50,7 +60,7 @@ if(BUILD_TESTING)
     tests/price_levels_test.cpp
     tests/random_test.cpp
   )
-  target_link_libraries(orderbook_tests PRIVATE orderbook GTest::gtest_main)
+  target_link_libraries(orderbook_tests PRIVATE orderbook orderbook_replay GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(orderbook_tests)
 endif()
