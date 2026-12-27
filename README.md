@@ -78,6 +78,20 @@ The exchange has already matched these orders, so a correct book makes no trades
 
 Prices are rounded down to whole cents. That day it affected 13 AAPL orders, all of them bids below $1.
 
+The optional arguments set the price window in cents, here from $250.00 to $329.99:
+
+```bash
+gunzip -c 12302019.NASDAQ_ITCH50.gz | ./build/itch_replay AAPL 25000 8000
+```
+
+| Price window | Median time per command | Speedup |
+|---|---|---|
+| none | 52.7 ns | |
+| $284.00 to $293.99 | 30.6 ns | 1.7x |
+| $250.00 to $329.99 | 27.4 ns | 1.9x |
+
+Measured on the machine described below, as the median of 5 runs with 11 replays each. Reading and parsing the file is not included. The windows were chosen from the prices of the same day; in live use they would have to be set in advance, for example around the previous close.
+
 ## Benchmarks
 
 ```bash
