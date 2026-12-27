@@ -7,6 +7,7 @@ Limit order book and matching engine in C++20 with price-time priority.
 - Limit, market and IOC orders
 - Cancel, reduce and replace by order id
 - Integer tick prices, no floating point
+- Parser for NASDAQ TotalView-ITCH 5.0 files
 - Differential testing: randomized operations are cross-checked against a naive reference model
 - CI on Linux and macOS, with and without AddressSanitizer and UndefinedBehaviorSanitizer
 - Throughput and tail latency benchmarks
@@ -110,6 +111,7 @@ The window covers every price in these benchmarks, which is the best case. Witho
 - [x] Optimization: array of price levels
 - [x] Optimization: flat hash table for order ids
 - [x] Optimization: reused trade buffer and smaller orders
+- [x] NASDAQ ITCH 5.0 parser
 - [ ] Replay of NASDAQ ITCH data
 - [ ] Lock-free SPSC queue between the input and the engine
 

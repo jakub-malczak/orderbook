@@ -19,7 +19,7 @@ if(ORDERBOOK_LTO_SUPPORTED)
   set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 endif()
 
-add_library(orderbook src/order_book.cpp)
+add_library(orderbook src/itch.cpp src/order_book.cpp)
 target_include_directories(orderbook PUBLIC include)
 target_compile_options(orderbook PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 
@@ -41,6 +41,8 @@ if(BUILD_TESTING)
   FetchContent_MakeAvailable(googletest)
 
   add_executable(orderbook_tests
+    tests/big_endian_test.cpp
+    tests/itch_test.cpp
     tests/level_test.cpp
     tests/order_book_test.cpp
     tests/order_index_map_test.cpp
