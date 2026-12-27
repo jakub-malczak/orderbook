@@ -37,6 +37,7 @@ if(BUILD_TESTING)
   add_executable(orderbook_tests
     tests/level_test.cpp
     tests/order_book_test.cpp
+    tests/order_index_map_test.cpp
     tests/order_pool_test.cpp
     tests/price_levels_test.cpp
     tests/random_test.cpp

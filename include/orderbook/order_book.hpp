@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
+#include "orderbook/order_index_map.hpp"
 #include "orderbook/order_pool.hpp"
 #include "orderbook/price_levels.hpp"
 #include "orderbook/types.hpp"
@@ -52,7 +52,7 @@ private:
   OrderPool orders_;
   PriceLevels<Side::Buy> bids_;
   PriceLevels<Side::Sell> asks_;
-  std::unordered_map<OrderId, OrderIndex> ordersById_;
+  OrderIndexMap ordersById_;
 };
 
 }  // namespace orderbook
