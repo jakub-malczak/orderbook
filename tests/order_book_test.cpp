@@ -51,6 +51,14 @@ TEST(AddOrder, SumsVolumeAtOnePrice) {
   EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 80u);
 }
 
+TEST(AddOrder, VolumeCanExceedQuantityRange) {
+  OrderBook book;
+  book.addOrder(1, Side::Sell, 10'100, 3'000'000'000);
+  book.addOrder(2, Side::Sell, 10'100, 3'000'000'000);
+
+  EXPECT_EQ(book.volumeAt(Side::Sell, 10'100), 6'000'000'000u);
+}
+
 TEST(AddOrder, RejectsZeroQuantity) {
   OrderBook book;
   EXPECT_THROW(book.addOrder(1, Side::Buy, 10'000, 0), std::invalid_argument);

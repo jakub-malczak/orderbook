@@ -81,7 +81,7 @@ void sweepLevels(benchmark::State& state) {
   constexpr OrderId levelCount = 10'000;
   constexpr Quantity quantityPerLevel = 10;
 
-  const auto levelsPerOrder = static_cast<std::uint64_t>(state.range(0));
+  const auto levelsPerOrder = static_cast<Quantity>(state.range(0));
   const std::uint64_t sweepCount = levelCount / levelsPerOrder;
 
   for (auto _ : state) {

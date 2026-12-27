@@ -19,9 +19,8 @@ void OrderBook::validateNewOrder(OrderId id, Quantity quantity) const {
 }
 
 template <typename Levels, typename Crosses>
-std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId incomingId,
-                                    Quantity& quantity) {
-  std::vector<Trade> trades;
+void OrderBook::match(Levels& opposite, Crosses crosses, OrderId incomingId, Quantity& quantity) {
+  trades_.clear();
 
   while (quantity > 0) {
     const std::optional<Price> best = opposite.bestPrice();
@@ -32,7 +31,7 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
     Order& resting = orders_[restingIndex];
 
     const Quantity filled = std::min(quantity, resting.quantity);
-    trades.push_back({resting.id, incomingId, resting.price, filled});
+    trades_.push_back({resting.id, incomingId, resting.price, filled});
 
     quantity -= filled;
     resting.quantity -= filled;
@@ -44,22 +43,23 @@ std::vector<Trade> OrderBook::match(Levels& opposite, Crosses crosses, OrderId i
       if (bestLevel.empty()) opposite.erase(*best);
     }
   }
-
-  return trades;
 }
 
-std::vector<Trade> OrderBook::matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity) {
+void OrderBook::matchUpTo(OrderId id, Side side, Price limit, Quantity& quantity) {
   const auto askCrosses = [limit](Price ask) { return ask <= limit; };
   const auto bidCrosses = [limit](Price bid) { return bid >= limit; };
 
-  return side == Side::Buy ? match(asks_, askCrosses, id, quantity)
-                           : match(bids_, bidCrosses, id, quantity);
+  if (side == Side::Buy)
+    match(asks_, askCrosses, id, quantity);
+  else
+    match(bids_, bidCrosses, id, quantity);
 }
 
-std::vector<Trade> OrderBook::addOrder(OrderId id, Side side, Price price, Quantity quantity) {
+const std::vector<Trade>& OrderBook::addOrder(OrderId id, Side side, Price price,
+                                              Quantity quantity) {
   validateNewOrder(id, quantity);
 
-  std::vector<Trade> trades = matchUpTo(id, side, price, quantity);
+  matchUpTo(id, side, price, quantity);
 
   if (quantity > 0) {
     const OrderIndex index = orders_.acquire({id, side, price, quantity});
@@ -68,21 +68,28 @@ std::vector<Trade> OrderBook::addOrder(OrderId id, Side side, Price price, Quant
     ordersById_.insert(id, index);
   }
 
-  return trades;
+  return trades_;
 }
 
-std::vector<Trade> OrderBook::addMarketOrder(OrderId id, Side side, Quantity quantity) {
+const std::vector<Trade>& OrderBook::addMarketOrder(OrderId id, Side side, Quantity quantity) {
   validateNewOrder(id, quantity);
 
   const auto crosses = [](Price) { return true; };
 
-  return side == Side::Buy ? match(asks_, crosses, id, quantity)
-                           : match(bids_, crosses, id, quantity);
+  if (side == Side::Buy)
+    match(asks_, crosses, id, quantity);
+  else
+    match(bids_, crosses, id, quantity);
+
+  return trades_;
 }
 
-std::vector<Trade> OrderBook::addIocOrder(OrderId id, Side side, Price price, Quantity quantity) {
+const std::vector<Trade>& OrderBook::addIocOrder(OrderId id, Side side, Price price,
+                                                 Quantity quantity) {
   validateNewOrder(id, quantity);
-  return matchUpTo(id, side, price, quantity);
+  matchUpTo(id, side, price, quantity);
+
+  return trades_;
 }
 
 bool OrderBook::cancelOrder(OrderId id) {
@@ -113,12 +120,12 @@ std::optional<Price> OrderBook::bestBid() const { return bids_.bestPrice(); }
 
 std::optional<Price> OrderBook::bestAsk() const { return asks_.bestPrice(); }
 
-Quantity OrderBook::volumeAt(Side side, Price price) const {
-  const auto sumAt = [this, price](const auto& levels) -> Quantity {
+std::uint64_t OrderBook::volumeAt(Side side, Price price) const {
+  const auto sumAt = [this, price](const auto& levels) -> std::uint64_t {
     const Level* level = levels.find(price);
     if (!level) return 0;
 
-    Quantity total = 0;
+    std::uint64_t total = 0;
     for (OrderIndex i = level->head; i != kNoOrder; i = orders_[i].next)
       total += orders_[i].quantity;
 

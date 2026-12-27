@@ -13,6 +13,12 @@ endif()
 option(ORDERBOOK_SANITIZE "Enable address and undefined behaviour sanitizers" OFF)
 option(ORDERBOOK_BUILD_BENCHMARKS "Build the benchmarks" OFF)
 
+include(CheckIPOSupported)
+check_ipo_supported(RESULT ORDERBOOK_LTO_SUPPORTED OUTPUT ORDERBOOK_LTO_OUTPUT)
+if(ORDERBOOK_LTO_SUPPORTED)
+  set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+endif()
+
 add_library(orderbook src/order_book.cpp)
 target_include_directories(orderbook PUBLIC include)
 target_compile_options(orderbook PRIVATE -Wall -Wextra -Wpedantic -Wconversion)

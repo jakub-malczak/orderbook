@@ -22,11 +22,13 @@ book.addOrder(1, Side::Sell, 10'100, 50);  // id, side, price in ticks, quantity
 book.addOrder(2, Side::Sell, 10'100, 30);
 
 // Buys 50 from order 1, then 30 from order 2. The remaining 20 rest in the book.
-std::vector<Trade> trades = book.addOrder(3, Side::Buy, 10'100, 100);
+const std::vector<Trade>& trades = book.addOrder(3, Side::Buy, 10'100, 100);
 
 book.bestBid();       // 10'100
 book.cancelOrder(3);  // true
 ```
+
+The returned trades are valid until the next order is added; copy the vector to keep them longer. Prices are signed and quantities unsigned 32-bit integers.
 
 ## Design
 
@@ -40,12 +42,13 @@ book.cancelOrder(3);  // true
 
 The window is optional and only affects speed. `OrderBook book(9'500, 1'000)` is fastest for prices from 9'500 to 10'499 and still accepts any other price. `OrderBook book` uses only the map.
 
-The design changed in three steps, and the benchmarks below compare all four versions:
+The design changed in four steps, and the benchmarks below compare all five versions:
 
 1. `std::list`: levels in a `std::map`, each with a list that allocates every order on the heap.
 2. Memory pool: orders in one vector, linked with an intrusive list.
 3. Price window: levels near the market in an array instead of the map.
 4. Flat hash table: order ids in one vector instead of a `std::unordered_map`, which allocates every entry on the heap.
+5. Trade buffer: trades returned in one reused vector instead of a new one for every order. This step also includes 32-bit prices and quantities, which make an order 32 bytes instead of 48, and link-time optimization.
 
 ## Build and test
 
@@ -72,14 +75,14 @@ cmake --build build-bench --parallel
 
 Measured on an Apple M2 with 24 GB of RAM, macOS 27.3.1, Apple clang 21.0.0, Release build. Throughput is the median of 10 repetitions.
 
-| Benchmark | `std::list` | Memory pool | Price window | Flat hash table | Total speedup | Time per operation, final |
-|---|---|---|---|---|---|---|
-| Add, no match | 19.3 M/s | 20.4 M/s | 45.7 M/s | 54.9 M/s | 2.8x | 18.2 ns |
-| Cancel, random order | 12.8 M/s | 14.9 M/s | 29.9 M/s | 59.1 M/s | 4.6x | 16.9 ns |
-| Market order sweeping 1 level | 16.9 M/s | 19.7 M/s | 31.6 M/s | 46.0 M/s | 2.7x | 21.7 ns |
-| Market order sweeping 10 levels | 1.94 M/s | 2.36 M/s | 3.81 M/s | 6.44 M/s | 3.3x | 155 ns |
-| Market order sweeping 100 levels | 0.242 M/s | 0.300 M/s | 0.539 M/s | 1.13 M/s | 4.7x | 889 ns |
-| Mixed workload | 13.0 M/s | 14.5 M/s | 23.3 M/s | 34.5 M/s | 2.6x | 29.0 ns |
+| Benchmark | `std::list` | Memory pool | Price window | Flat hash table | Trade buffer | Total speedup | Time per operation, final |
+|---|---|---|---|---|---|---|---|
+| Add, no match | 19.3 M/s | 20.4 M/s | 45.7 M/s | 54.9 M/s | 63.8 M/s | 3.3x | 15.7 ns |
+| Cancel, random order | 12.8 M/s | 14.9 M/s | 29.9 M/s | 59.1 M/s | 60.7 M/s | 4.8x | 16.5 ns |
+| Market order sweeping 1 level | 16.9 M/s | 19.7 M/s | 31.6 M/s | 46.0 M/s | 111 M/s | 6.6x | 9.0 ns |
+| Market order sweeping 10 levels | 1.94 M/s | 2.36 M/s | 3.81 M/s | 6.44 M/s | 14.0 M/s | 7.2x | 71.7 ns |
+| Market order sweeping 100 levels | 0.242 M/s | 0.300 M/s | 0.539 M/s | 1.13 M/s | 1.64 M/s | 6.8x | 609 ns |
+| Mixed workload | 13.0 M/s | 14.5 M/s | 23.3 M/s | 34.5 M/s | 40.0 M/s | 3.1x | 25.0 ns |
 
 Latency of single operations in the mixed workload, median of 5 runs:
 
@@ -89,12 +92,13 @@ Latency of single operations in the mixed workload, median of 5 runs:
 | Memory pool | 83 ns | 209 ns | 375 ns |
 | Price window | 42 ns | 208 ns | 292 ns |
 | Flat hash table | 41 ns | 166 ns | 250 ns |
+| Trade buffer | 41 ns | 84 ns | 167 ns |
 
 The mixed workload is 1,000,000 synthetic commands: 48% limit orders, 47% cancels, 2% market orders and 3% IOC orders. Some cancels target orders that have already been filled.
 
 The latencies include the cost of reading the clock, and the clock ticks only about every 42 ns on Apple silicon, so differences of a single tick, like the p50 gain, are rough. p99.9 varied by up to two ticks between runs; the other figures were stable.
 
-The window covers every price in these benchmarks, which is the best case. Without a window the final version runs the mixed workload at about 18 M/s, still faster than the memory pool version, but sweeps levels about 5% slower than it.
+The window covers every price in these benchmarks, which is the best case. Without a window the final version runs the mixed workload at about 19 M/s, half the speed with a window but still faster than the memory pool version.
 
 ## Roadmap
 
@@ -104,6 +108,7 @@ The window covers every price in these benchmarks, which is the best case. Witho
 - [x] Optimization: memory pool and intrusive lists
 - [x] Optimization: array of price levels
 - [x] Optimization: flat hash table for order ids
+- [x] Optimization: reused trade buffer and smaller orders
 - [ ] Replay of NASDAQ ITCH data
 - [ ] Lock-free SPSC queue between the input and the engine
 
